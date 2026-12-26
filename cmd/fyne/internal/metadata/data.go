@@ -55,6 +55,9 @@ type LinuxAndBSD struct {
 
 // Capabilities lists the system integrations an application uses that the OS requires to be declared at package time.
 type Capabilities struct {
+	// Biometrics adds android.permission.USE_BIOMETRIC to generated Android manifests.
+	// Apps with a custom AndroidManifest.xml must declare the permission themselves.
+	Biometrics bool `toml:",omitempty"`
 	Microphone bool `toml:",omitempty"`
 	// MicrophoneUsage optionally overrides the default explanation shown when the OS asks the user for access.
 	MicrophoneUsage string `toml:",omitempty"`

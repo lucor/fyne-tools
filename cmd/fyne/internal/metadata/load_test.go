@@ -35,6 +35,7 @@ func TestLoadAppMetadata(t *testing.T) {
 	assert.Equal(t, "assets/splash-icon.png", data.Splash.Icon)
 }
 
+// TestLoadAppMetadata_Permissions checks optional capabilities and usage text.
 func TestLoadAppMetadata_Permissions(t *testing.T) {
 	data, err := Load(strings.NewReader("[Details]\nName = \"Fyne App\"\n"))
 	assert.Nil(t, err)
@@ -44,9 +45,19 @@ func TestLoadAppMetadata_Permissions(t *testing.T) {
 	assert.Nil(t, err)
 	assert.NotNil(t, data.Capabilities)
 	assert.True(t, data.Capabilities.Microphone)
+	assert.False(t, data.Capabilities.Biometrics)
 	assert.Equal(t, "Fyne App uses the microphone to capture audio", data.Capabilities.MicrophoneUsageText("Fyne App"))
 
 	data, err = Load(strings.NewReader("[Capabilities]\nMicrophone = true\nMicrophoneUsage = \"Record voice notes\"\n"))
 	assert.Nil(t, err)
 	assert.Equal(t, "Record voice notes", data.Capabilities.MicrophoneUsageText("Fyne App"))
+
+	data, err = Load(strings.NewReader("[Capabilities]\nBiometrics = false\n"))
+	assert.NoError(t, err)
+	assert.False(t, data.Capabilities.Biometrics)
+
+	data, err = Load(strings.NewReader("[Capabilities]\nBiometrics = true\n"))
+	assert.NoError(t, err)
+	assert.True(t, data.Capabilities.Biometrics)
+	assert.False(t, data.Capabilities.Microphone)
 }

@@ -27,6 +27,7 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
+// manifestTmplData supplies app settings for generated Android manifests.
 type manifestTmplData struct {
 	JavaPkgPath  string
 	Name         string
@@ -36,6 +37,7 @@ type manifestTmplData struct {
 	Build        int
 	AdaptiveIcon bool
 	Icon         bool
+	Biometrics   bool
 	Microphone   bool
 	Splash       bool
 }
@@ -45,6 +47,7 @@ const (
 	fileClassesDex         = "classes.dex"
 )
 
+// goAndroidBuild builds the native libraries and packages the Android app.
 func goAndroidBuild(pkg *packages.Package, bundleID string, androidArchs []string,
 	iconPath, appName, version string, build, target int, release bool, iconFG, iconBG, iconMono string,
 	capabilities metadata.Capabilities, splash *metadata.Splash,
@@ -58,29 +61,15 @@ func goAndroidBuild(pkg *packages.Package, bundleID string, androidArchs []strin
 	if err != nil {
 		return nil, err
 	}
-	libName := androidPkgName(appName)
 
 	// TODO(hajimehoshi): This works only with Go tools that assume all source files are in one directory.
 	// Fix this to work with other Go tools.
 	dir := filepath.Dir(pkg.GoFiles[0])
 
-	manifestPath := filepath.Join(dir, fileAndroidManifestXML)
-	manifestData, err := os.ReadFile(filepath.Clean(manifestPath))
+	manifestData, libName, err := loadAndroidManifest(dir, bundleID, appName, version, build,
+		iconPath, iconFG, iconBG, iconMono, capabilities, splash)
 	if err != nil {
-		if !os.IsNotExist(err) {
-			return nil, err
-		}
-
-		manifestData, err = generateAndroidManifest(dir, bundleID, appName, libName, version, build,
-			iconPath, iconFG, iconBG, iconMono, capabilities, splash)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		libName, err = manifestLibName(manifestData)
-		if err != nil {
-			return nil, fmt.Errorf("error parsing %s: %v", manifestPath, err)
-		}
+		return nil, err
 	}
 
 	libFiles := []string{}
@@ -177,6 +166,29 @@ func goAndroidBuild(pkg *packages.Package, bundleID string, androidArchs []strin
 	return nmpkgs[androidArchs[0]], nil
 }
 
+// loadAndroidManifest returns the manifest and native library name.
+// A custom manifest controls its own permissions and is used unchanged.
+func loadAndroidManifest(dir, bundleID, appName, version string, build int,
+	iconPath, iconFG, iconBG, iconMono string, capabilities metadata.Capabilities, splash *metadata.Splash,
+) ([]byte, string, error) {
+	path := filepath.Join(dir, fileAndroidManifestXML)
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		libName := androidPkgName(appName)
+		data, err = generateAndroidManifest(dir, bundleID, appName, libName, version, build,
+			iconPath, iconFG, iconBG, iconMono, capabilities, splash)
+		return data, libName, err
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	libName, err := manifestLibName(data)
+	if err != nil {
+		return nil, "", fmt.Errorf("error parsing %s: %v", path, err)
+	}
+	return data, libName, nil
+}
+
 // generateAndroidManifest renders the AndroidManifest.xml template for an app that does not provide its own.
 // The icon and splash screen resources are declared in the manifest when the source images are available.
 func generateAndroidManifest(dir, bundleID, appName, libName, version string, build int,
@@ -197,6 +209,7 @@ func generateAndroidManifest(dir, bundleID, appName, libName, version string, bu
 		Build:        build,
 		AdaptiveIcon: adaptive,
 		Icon:         adaptive || hasSplash,
+		Biometrics:   capabilities.Biometrics,
 		Microphone:   capabilities.Microphone,
 		Splash:       hasSplash,
 	})
