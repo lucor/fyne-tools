@@ -24,6 +24,7 @@ import (
 	"fyne.io/tools/cmd/fyne/internal/util"
 )
 
+// goIOSBuild prepares an Xcode project and packages the compiled iOS application.
 func goIOSBuild(pkg *packages.Package, bundleID string, archs []string,
 	appName, version string, build int, release bool, cert, profile string,
 	capabilities metadata.Capabilities,
@@ -62,6 +63,9 @@ func goIOSBuild(pkg *packages.Package, bundleID string, archs []string,
 		Version:  version,
 		Build:    build,
 		Legacy:   len(allArchs["ios"]) > 2,
+
+		Biometrics:  capabilities.Biometrics,
+		FaceIDUsage: capabilities.FaceIDUsageText(name),
 
 		Microphone:      capabilities.Microphone,
 		MicrophoneUsage: capabilities.MicrophoneUsageText(name),
@@ -287,6 +291,7 @@ func lookupCertNamed(name string) ([]byte, error) {
 	return cmd.Output()
 }
 
+// infoplistTmplData supplies application metadata to the iOS bundle template.
 type infoplistTmplData struct {
 	BundleID string
 	Name     string
@@ -294,10 +299,14 @@ type infoplistTmplData struct {
 	Build    int
 	Legacy   bool
 
+	Biometrics  bool
+	FaceIDUsage string
+
 	Microphone      bool
 	MicrophoneUsage string
 }
 
+// infoplistTmpl generates the property list used when Xcode signs the application.
 var infoplistTmpl = template.Must(template.New("infoplist").Parse(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -347,6 +356,10 @@ var infoplistTmpl = template.Must(template.New("infoplist").Parse(`<?xml version
   </dict>
   <key>CFBundleIconName</key>
   <string>AppIcon</string>
+{{- if .Biometrics}}
+  <key>NSFaceIDUsageDescription</key>
+  <string>{{html .FaceIDUsage}}</string>
+{{- end}}
 {{- if .Microphone}}
   <key>NSMicrophoneUsageDescription</key>
   <string>{{html .MicrophoneUsage}}</string>

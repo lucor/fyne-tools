@@ -55,12 +55,23 @@ type LinuxAndBSD struct {
 
 // Capabilities lists the system integrations an application uses that the OS requires to be declared at package time.
 type Capabilities struct {
-	// Biometrics adds android.permission.USE_BIOMETRIC to generated Android manifests.
+	// Biometrics declares biometric use in generated Android and iOS packages.
 	// Apps with a custom AndroidManifest.xml must declare the permission themselves.
 	Biometrics bool `toml:",omitempty"`
+	// FaceIDUsage optionally overrides the system prompt explanation on iOS.
+	FaceIDUsage string `toml:",omitempty"`
+
 	Microphone bool `toml:",omitempty"`
 	// MicrophoneUsage optionally overrides the default explanation shown when the OS asks the user for access.
 	MicrophoneUsage string `toml:",omitempty"`
+}
+
+// FaceIDUsageText returns the app's explanation for requesting access to Face ID.
+func (c Capabilities) FaceIDUsageText(appName string) string {
+	if c.FaceIDUsage != "" {
+		return c.FaceIDUsage
+	}
+	return appName + " uses Face ID to authenticate you"
 }
 
 // MicrophoneUsageText returns the explanation of why the named app uses the microphone,
